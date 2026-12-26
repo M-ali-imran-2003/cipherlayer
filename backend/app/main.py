@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,10 +10,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.api import activity as activity_routes
 from app.api import analysis, ciphers, files, health
 from app.config import Settings, get_settings
 from app.core.errors import CipherLayerError
 from app.core.pipeline import MAX_CONTAINER_BYTES
+from app.db.activity import Activity
 
 log = logging.getLogger("cipherlayer")
 
@@ -27,9 +30,19 @@ def _error(status: int, detail: str, code: str) -> JSONResponse:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    app = FastAPI(title="CipherLayer API", version="1.0.0",
+    activity = Activity(settings.database_url, auto_create=settings.db_auto_create,
+                        retention_days=settings.db_retention_days, schema=settings.db_schema)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        activity.start()          # no-op when no database is configured
+        yield
+        activity.stop()
+
+    app = FastAPI(title="CipherLayer API", version="1.0.0", lifespan=lifespan,
                   description="Two-layer file encryption (classical ciphers + AES-256-GCM) and cryptography learning tools.")
     app.state.settings = settings
+    app.state.activity = activity
     app.state.job_semaphore = threading.BoundedSemaphore(settings.max_concurrent_jobs)
 
     # ---- middleware (added first = inner; CORS is added last = outermost) -------------
@@ -80,7 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log.error("Unhandled %s on %s %s", type(exc).__name__, request.method, request.url.path)
         return _error(500, "Internal server error.", "internal_error")
 
-    for router in (health.router, ciphers.router, files.router, analysis.router):
+    for router in (health.router, activity_routes.router, ciphers.router, files.router, analysis.router):
         app.include_router(router)
     return app
 

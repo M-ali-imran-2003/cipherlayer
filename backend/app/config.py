@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     busy_timeout_seconds: float = 20.0
     # Used from Phase 5 (Supabase Postgres connection string).
     database_url: str | None = None
+    # PostgreSQL schema that holds CipherLayer's tables. Using their own schema keeps them completely
+    # separate from anything else in the same database (ignored for SQLite).
+    db_schema: str = "cipherlayer"
+    # Create the tables (and enable row-level security on Postgres) automatically at startup.
+    db_auto_create: bool = True
+    # Rows older than this are deleted at startup (keeps the free-tier database small).
+    db_retention_days: int = 90
 
     @property
     def origins(self) -> list[str]:
