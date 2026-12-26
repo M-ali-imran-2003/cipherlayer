@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from app.analysis.caesar_attack import caesar_bruteforce
@@ -14,6 +14,7 @@ from app.ciphers.alphabet import from_indices, normalize_text, to_indices
 from app.core.errors import InvalidInputError
 
 from .deps import job_slot
+from .tracking import track
 
 router = APIRouter(prefix="/api/analysis", tags=["cryptanalysis lab"])
 
@@ -83,27 +84,47 @@ def generate(req: GenerateIn):
     return {"cipher": req.cipher, "plaintext": text, "ciphertext": ct, "note": note}
 
 
+def _lab(request: Request, attack: str, cipher: str | None, length_of, summarize, fn, *args):
+    """Run one attack, log the operation, and (on success) log a tiny non-identifying experiment summary."""
+    with track(request, "analysis") as ev:
+        ev["sequence"] = [cipher] if cipher else None
+        result = _run(fn, *args)
+    request.app.state.activity.log_experiment(
+        attack, cipher=cipher, input_length=length_of(result), result=summarize(result))
+    return result
+
+
 @router.post("/frequency")
-def frequency(req: TextIn):
-    return _run(analyse_frequency, req.text)
+def frequency(req: TextIn, request: Request):
+    return _lab(request, "frequency", None, lambda r: r["length"], lambda r: {"ic": r["ic"]},
+                analyse_frequency, req.text)
 
 
 @router.post("/caesar")
-def caesar(req: CiphertextIn):
-    return _run(caesar_bruteforce, req.ciphertext)
+def caesar(req: CiphertextIn, request: Request):
+    return _lab(request, "caesar", "caesar", lambda r: r["length"],
+                lambda r: {"best_shift": r["best_shift"], "confidence": r["confidence"]},
+                caesar_bruteforce, req.ciphertext)
 
 
 @router.post("/vigenere")
-def vigenere(req: VigenereIn):
-    return _run(vigenere_break, req.ciphertext, req.max_key_length, req.key_length)
+def vigenere(req: VigenereIn, request: Request):
+    return _lab(request, "vigenere", "vigenere", lambda r: r["length"],
+                lambda r: {"key_length": r["key_length"], "key_length_source": r["key_length_source"]},
+                vigenere_break, req.ciphertext, req.max_key_length, req.key_length)
 
 
 @router.post("/hill")
-def hill(req: HillIn):
-    return _run(hill_known_plaintext, req.known_plaintext, req.known_ciphertext, req.block_size,
+def hill(req: HillIn, request: Request):
+    return _lab(request, "hill", "hill", lambda r: r["blocks_available"] * r["block_size"],
+                lambda r: {"found": r["found"], "block_size": r["block_size"], "method": r.get("method")},
+                hill_known_plaintext, req.known_plaintext, req.known_ciphertext, req.block_size,
                 req.target_ciphertext)
 
 
 @router.post("/transposition")
-def transposition(req: TranspositionIn, _slot: None = Depends(job_slot)):
-    return _run(transposition_bruteforce, req.ciphertext, req.max_key_length)
+def transposition(req: TranspositionIn, request: Request, _slot: None = Depends(job_slot)):
+    return _lab(request, "transposition", "transposition", lambda r: r["length"],
+                lambda r: {"key_length": (r["best"] or {}).get("key_length"),
+                           "candidates_tried": r["candidates_tried"], "timed_out": r["timed_out"]},
+                transposition_bruteforce, req.ciphertext, req.max_key_length)

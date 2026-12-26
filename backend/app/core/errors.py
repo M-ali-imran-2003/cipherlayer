@@ -33,3 +33,8 @@ class PayloadTooLargeError(CipherLayerError):
 class ServerBusyError(CipherLayerError):
     status_code = 503
     code = "server_busy"
+
+
+class DatabaseUnavailableError(CipherLayerError):
+    status_code = 503
+    code = "database_unavailable"

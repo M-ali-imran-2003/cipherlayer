@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from app.ciphers import CIPHERS, FILE_CIPHERS, MAX_TRACE_CHARS, get_cipher
 from app.core.errors import InvalidInputError
 from app.core.pipeline import MAX_FILE_BYTES, MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS
 from app.core.container import MAX_SEQUENCE
+
+from .tracking import track
 
 router = APIRouter(prefix="/api", tags=["ciphers"])
 
@@ -35,9 +37,11 @@ class VisualizeRequest(BaseModel):
 
 
 @router.post("/visualize")
-def visualize(req: VisualizeRequest):
+def visualize(req: VisualizeRequest, request: Request):
     """Step-by-step trace of one classical cipher on a short text (classic A-Z mode)."""
-    try:
-        return get_cipher(req.cipher).trace(req.text, req.key, req.mode)
-    except ValueError as exc:
-        raise InvalidInputError(str(exc)) from None
+    with track(request, "visualize") as ev:
+        ev["sequence"] = [req.cipher]
+        try:
+            return get_cipher(req.cipher).trace(req.text, req.key, req.mode)
+        except ValueError as exc:
+            raise InvalidInputError(str(exc)) from None
