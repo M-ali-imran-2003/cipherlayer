@@ -104,3 +104,56 @@ describe("frontend <-> backend", () => {
       .rejects.toMatchObject({ status: 413, code: "file_too_large" });
   });
 });
+
+describe("visualizer API (real traces)", () => {
+  const CASES = [
+    ["caesar", "3", "HELLO WORLD"],
+    ["vigenere", "LEMON", "ATTACK AT DAWN"],
+    ["autokey", "QUEENLY", "ATTACK AT DAWN"],
+    ["playfair", "MONARCHY", "INSTRUMENTS"],
+    ["hill", "GYBNQKURP", "ATTACK AT DAWN"],
+    ["transposition", "ZEBRAS", "WE ARE DISCOVERED"],
+  ] as const;
+
+  // The shape each step must have: the keys the UI reads.
+  const STEP_KEYS: Record<string, string[]> = {
+    caesar: ["index", "input_char", "input_value", "key_char", "key_value", "operation", "output_value", "output_char"],
+    vigenere: ["index", "input_char", "input_value", "key_char", "key_value", "operation", "output_value", "output_char"],
+    autokey: ["index", "input_char", "input_value", "key_char", "key_value", "operation", "output_value", "output_char", "key_source"],
+    playfair: ["pair_index", "input_pair", "positions", "rule", "explanation", "output_pair"],
+    hill: ["block_index", "input_chars", "input_vector", "computations", "output_vector", "output_chars"],
+    transposition: ["step", "column_index", "rank", "key_letter", "column_letters", "output_so_far"],
+  };
+  const META_KEYS: Record<string, string[]> = {
+    caesar: ["shift"],
+    vigenere: ["key_letters", "key_length", "repeated_key"],
+    autokey: ["primer", "key_stream"],
+    playfair: ["grid", "prepared_text", "digraphs", "notes"],
+    hill: ["block_size", "matrix", "inverse_matrix", "determinant_mod_26", "determinant_inverse", "matrix_used", "notes"],
+    transposition: ["keyword", "ranks", "column_order", "columns", "grid", "notes"],
+  };
+
+  it.each(CASES)("%s: encrypt then decrypt the result, with the shape the UI expects", async (cipher, key, text) => {
+    const enc = await api.visualize({ cipher, text, key, mode: "encrypt" });
+    expect(enc).toMatchObject({ cipher, mode: "encrypt", modulus: 26 });
+    expect(enc.steps.length).toBeGreaterThan(0);
+    for (const k of STEP_KEYS[cipher]) expect(enc.steps[0]).toHaveProperty(k);
+    for (const k of META_KEYS[cipher]) expect(enc.meta).toHaveProperty(k);
+
+    const dec = await api.visualize({ cipher, text: enc.output, key, mode: "decrypt" });
+    expect(dec.mode).toBe("decrypt");
+    expect(dec.input).toBe(enc.output);
+    // Decrypting gives back what was encrypted. Playfair is the one exception by design: it returns the
+    // PREPARED text (J merged into I, filler X added), which the encrypt trace reports as prepared_text.
+    const expected = cipher === "playfair" ? (enc.meta as { prepared_text: string }).prepared_text : enc.input;
+    expect(dec.output).toBe(expected);
+  });
+
+  it("returns the backend's validation messages", async () => {
+    await expect(api.visualize({ cipher: "hill", text: "ABC", key: "AAAA", mode: "encrypt" })).rejects.toMatchObject({ status: 422, message: expect.stringMatching(/not invertible/i) });
+    await expect(api.visualize({ cipher: "vigenere", text: "A".repeat(201), key: "K", mode: "encrypt" })).rejects.toMatchObject({ status: 422 });
+    await expect(api.visualize({ cipher: "vigenere", text: "123", key: "K", mode: "encrypt" })).rejects.toMatchObject({ status: 422 });
+    await expect(api.visualize({ cipher: "nope", text: "ABC", key: "K", mode: "encrypt" })).rejects.toMatchObject({ status: 422 });
+    await expect(api.visualize({ cipher: "playfair", text: "ABC", key: "KEY", mode: "decrypt" })).rejects.toMatchObject({ status: 422 });   // odd length
+  });
+});

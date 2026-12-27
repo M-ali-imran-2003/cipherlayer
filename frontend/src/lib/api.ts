@@ -1,3 +1,4 @@
+import type { Trace, VisualizeRequest } from "./trace";
 import type { CiphersResponse, DbHealthResponse, DownloadResult, HealthResponse, InspectResponse } from "./types";
 
 /** Backend address. Set VITE_API_URL in frontend/.env.local (dev) or in Vercel's settings (production). */
@@ -167,6 +168,9 @@ export const api = {
   health: (options: RequestOptions = {}) => requestJson<HealthResponse>("/api/health", { timeoutMs: 75_000, ...options }),
   healthDb: () => requestJson<DbHealthResponse>("/api/health/db"),
   ciphers: () => requestJson<CiphersResponse>("/api/ciphers"),
+
+  /** Step-by-step trace of one classical cipher on a short text. */
+  visualize: (payload: VisualizeRequest) => postJson<Trace>("/api/visualize", payload),
 
   /** Encrypt a file. Resolves with the .clyr file. */
   async encrypt(file: File, password: string, sequence: string[], options: UploadOptions = {}): Promise<DownloadResult> {

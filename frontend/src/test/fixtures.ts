@@ -1,7 +1,7 @@
 import type { Cipher, CiphersResponse } from "../lib/types";
 
 const c = (id: number, name: string, display_name: string, file_mode = true): Cipher => ({
-  id, name, display_name, description: `${display_name} cipher`, key_help: "key", file_mode,
+  id, name, display_name, description: `${display_name} cipher`, key_help: `Key help for ${display_name}.`, file_mode,
 });
 
 export const CONFIG: CiphersResponse = {
