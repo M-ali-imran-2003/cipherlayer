@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { ServerStatusProvider } from "../hooks/useServerStatus";
 import { api } from "../lib/api";
+import { CONFIG } from "../test/fixtures";
 
 /** Renders and lets the startup health check finish, so no state update happens outside act(). */
 async function renderAt(path: string) {
@@ -22,7 +23,7 @@ async function renderAt(path: string) {
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.spyOn(api, "health").mockResolvedValue({ status: "ok", service: "cipherlayer", version: "1.0.0" });
-  vi.spyOn(api, "ciphers").mockResolvedValue({ ciphers: [], limits: {} as never });
+  vi.spyOn(api, "ciphers").mockResolvedValue(CONFIG);
 });
 
 describe("Layout and routing", () => {

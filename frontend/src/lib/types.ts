@@ -33,3 +33,19 @@ export interface DbHealthResponse {
   enabled: boolean;
   connected: boolean;
 }
+
+export interface InspectResponse {
+  version: number;
+  /** cipher names in the order they were applied during encryption */
+  sequence: string[];
+  size_bytes: number;
+}
+
+/** A file produced by the server (an encrypted .clyr file or a decrypted original). */
+export interface DownloadResult {
+  blob: Blob;
+  filename: string;
+  mime: string;
+  /** cipher names, in encryption order */
+  sequence: string[];
+}

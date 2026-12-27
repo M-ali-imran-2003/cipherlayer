@@ -1,4 +1,4 @@
-import type { CiphersResponse, DbHealthResponse, HealthResponse } from "./types";
+import type { CiphersResponse, DbHealthResponse, DownloadResult, HealthResponse, InspectResponse } from "./types";
 
 /** Backend address. Set VITE_API_URL in frontend/.env.local (dev) or in Vercel's settings (production). */
 export const API_URL: string = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
@@ -45,7 +45,7 @@ export async function rawRequest(path: string, options: RequestOptions = {}): Pr
   try {
     res = await fetch(`${API_URL}${path}`, { method, body, headers, signal: controller.signal });
   } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
+    if ((err as { name?: string } | null)?.name === "AbortError") {
       throw new ApiError(0, "timeout", "The server took too long to respond. Please try again.");
     }
     throw new ApiError(0, "network_error", "Cannot reach the server. Check your connection and try again.");
@@ -71,11 +71,143 @@ export function postJson<T>(path: string, payload: unknown, options: RequestOpti
   });
 }
 
+
+// ---------------------------------------------------------------- file uploads (XMLHttpRequest = real upload progress)
+
+export interface UploadOptions {
+  /** Called while the file is being sent. */
+  onUploadProgress?: (loaded: number, total: number) => void;
+  /** Cancel the request (e.g. a Cancel button). */
+  signal?: AbortSignal;
+  /** Abort after this many milliseconds (default 2 minutes: covers a cold start plus a 5 MB file). */
+  timeoutMs?: number;
+}
+
+interface UploadResponse {
+  blob: Blob;
+  header: (name: string) => string | null;
+}
+
+function readBlobText(blob: Blob): Promise<string> {
+  if (typeof blob.text === "function") return blob.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+}
+
+async function blobToApiError(status: number, blob: Blob | null): Promise<ApiError> {
+  try {
+    if (blob) {
+      const data = JSON.parse(await readBlobText(blob));
+      if (data && typeof data.detail === "string") {
+        return new ApiError(status, typeof data.code === "string" ? data.code : "error", data.detail);
+      }
+    }
+  } catch {
+    /* not JSON */
+  }
+  return new ApiError(status, "http_error", `The server answered with an error (${status}).`);
+}
+
+function xhrPost(path: string, form: FormData, options: UploadOptions = {}): Promise<UploadResponse> {
+  const { onUploadProgress, signal, timeoutMs = 120_000 } = options;
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiError(0, "aborted", "Cancelled."));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_URL}${path}`);
+    xhr.responseType = "blob";
+    xhr.timeout = timeoutMs;
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onUploadProgress?.(e.loaded, e.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve({ blob: xhr.response as Blob, header: (n) => xhr.getResponseHeader(n) });
+      } else {
+        blobToApiError(xhr.status, xhr.response as Blob | null).then(reject);
+      }
+    };
+    xhr.onerror = () => reject(new ApiError(0, "network_error", "Cannot reach the server. Check your connection and try again."));
+    xhr.ontimeout = () => reject(new ApiError(0, "timeout", "The server took too long to respond. Please try again."));
+    xhr.onabort = () => reject(new ApiError(0, "aborted", "Cancelled."));
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+
+    xhr.send(form);
+  });
+}
+
+/** Extracts the file name from a Content-Disposition header (RFC 5987 UTF-8 form preferred). */
+export function parseContentDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      /* fall through to the plain form */
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header);
+  return plain ? plain[1].trim() : null;
+}
+
+function splitSequence(value: string | null): string[] {
+  return value ? value.split(",").map((s) => s.trim()).filter(Boolean) : [];
+}
+
 export const api = {
   /** Wakes the (free-tier) server. The first call after idle can take about a minute. */
   health: (options: RequestOptions = {}) => requestJson<HealthResponse>("/api/health", { timeoutMs: 75_000, ...options }),
   healthDb: () => requestJson<DbHealthResponse>("/api/health/db"),
   ciphers: () => requestJson<CiphersResponse>("/api/ciphers"),
+
+  /** Encrypt a file. Resolves with the .clyr file. */
+  async encrypt(file: File, password: string, sequence: string[], options: UploadOptions = {}): Promise<DownloadResult> {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("password", password);
+    form.append("sequence", JSON.stringify(sequence));
+    const res = await xhrPost("/api/encrypt", form, options);
+    const used = splitSequence(res.header("X-CipherLayer-Sequence"));
+    return {
+      blob: res.blob,
+      filename: parseContentDisposition(res.header("Content-Disposition")) ?? `${file.name}.clyr`,
+      mime: "application/octet-stream",
+      sequence: used.length ? used : sequence,
+    };
+  },
+
+  /** Decrypt a .clyr file. Resolves with the original file. */
+  async decrypt(file: File, password: string, options: UploadOptions = {}): Promise<DownloadResult> {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("password", password);
+    const res = await xhrPost("/api/decrypt", form, options);
+    return {
+      blob: res.blob,
+      filename: parseContentDisposition(res.header("Content-Disposition")) ?? "decrypted-file",
+      mime: res.header("X-CipherLayer-Mime") || "application/octet-stream",
+      sequence: splitSequence(res.header("X-CipherLayer-Sequence")),
+    };
+  },
+
+  /**
+   * Which ciphers were used? Only the first bytes of the file are sent (the header is all the server needs),
+   * so this is fast and never uploads the whole file.
+   */
+  async inspect(file: File): Promise<InspectResponse> {
+    const form = new FormData();
+    form.append("file", file.slice(0, 256), "header.bin");
+    const res = await xhrPost("/api/inspect", form, { timeoutMs: 75_000 });
+    return JSON.parse(await readBlobText(res.blob)) as InspectResponse;
+  },
 };
 
 export function errorMessage(err: unknown): string {
