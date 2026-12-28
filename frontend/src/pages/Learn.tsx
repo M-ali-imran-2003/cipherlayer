@@ -110,6 +110,7 @@ export default function Learn() {
           <div className="grid gap-x-9 gap-y-5 md:grid-cols-2">
             {fileNotes.map(([title, note]) => <div key={title}><h3 className="subheading">{title}</h3><p className="muted mt-1 text-sm leading-relaxed">{note}</p></div>)}
           </div>
+          <Link className="text-link mt-5" to="/visualizer?cipher=aes-gcm"><Play size={15}/>Explore AES-256-GCM step by step</Link>
         </section>
         <Quiz/>
       </div>
