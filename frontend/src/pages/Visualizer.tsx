@@ -1,7 +1,8 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Blocks } from "lucide-react";
 import PageTitle from "../components/PageTitle";
 import { useMemo, useState, type FormEvent } from "react";
+import AesVisualizer from "../components/visualizer/aes/AesVisualizer";
 import Card from "../components/Card";
 import PlayerControls from "../components/visualizer/PlayerControls";
 import TraceView from "../components/visualizer/TraceView";
@@ -224,15 +225,22 @@ function VisualizerTool({ config, initial }: { config: CiphersResponse; initial:
 
 export default function Visualizer() {
   const { status, retry } = useServerStatus();
-  const { data, error, loading, reload } = useAsync(() => api.ciphers(), [], status === "ready");
   const [params] = useSearchParams();
   const initial = params.get("cipher") ?? "vigenere";
+  const aes = initial === "aes-gcm";
+  const { data, error, loading, reload } = useAsync(() => api.ciphers(), [], !aes && status === "ready");
+  const tab = (active: boolean) => "rounded-lg px-3 py-2.5 text-center text-sm font-bold " +
+    (active ? "accent bg-white shadow-sm dark:bg-slate-950" : "muted hover:bg-white/60 dark:hover:bg-slate-900");
   return (
     <div className="mx-auto max-w-4xl">
       <PageTitle icon={Blocks} title="Cipher Visualizer">
-        Pick a classical cipher, enter practice text and a key, and step through each operation.
+        Step through encryption and decryption with a classical cipher or explore the AES file protection layer.
       </PageTitle>
-      {status === "checking" || status === "waking" ? (
+      <nav aria-label="Visualizer type" className="mb-5 inline-grid grid-cols-2 gap-1 rounded-xl bg-slate-200/75 p-1 dark:bg-slate-800">
+        <Link className={tab(!aes)} aria-current={!aes ? "page" : undefined} to={aes ? "/visualizer" : {search: params.toString()}}>Classical ciphers</Link>
+        <Link className={tab(aes)} aria-current={aes ? "page" : undefined} to="/visualizer?cipher=aes-gcm">AES-256-GCM</Link>
+      </nav>
+      {aes ? <AesVisualizer/> : status === "checking" || status === "waking" ? (
         <p className="text-slate-600 dark:text-slate-300">Connecting to the server…</p>
       ) : status === "error" ? (
         <p role="alert" className="text-red-700 dark:text-red-300">
