@@ -131,7 +131,7 @@ export default function EncryptPanel({ config }: { config: CiphersResponse }) {
             error={problems.confirm}
           />
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Without this password the file can never be opened again. Nothing is stored on the server.
+            Keep this password in a safe place. CipherLayer has no password reset for encrypted files.
           </p>
         </div>
       </Card>

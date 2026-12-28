@@ -1,3 +1,4 @@
+import { Sun, Moon } from "lucide-react";
 import { useState } from "react";
 import { applyTheme, getInitialTheme, type Theme } from "../lib/theme";
 
@@ -16,11 +17,9 @@ export default function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      className="rounded-lg p-2 text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
+      className="icon-btn"
     >
-      <span aria-hidden="true" className="block h-5 w-5 text-center leading-5">
-        {isDark ? "☀" : "☾"}
-      </span>
+      {isDark ? <Sun size={19}/> : <Moon size={19}/>}
     </button>
   );
 }

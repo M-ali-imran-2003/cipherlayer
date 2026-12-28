@@ -24,13 +24,15 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.spyOn(api, "health").mockResolvedValue({ status: "ok", service: "cipherlayer", version: "1.0.0" });
   vi.spyOn(api, "ciphers").mockResolvedValue(CONFIG);
+  vi.spyOn(api, "activitySummary").mockResolvedValue({ enabled: false });
+  vi.spyOn(api, "activityRecent").mockResolvedValue({ enabled: false, operations: [] });
 });
 
 describe("Layout and routing", () => {
   it("renders the main navigation with every section", async () => {
     await renderAt("/");
     const nav = screen.getByRole("navigation", { name: "Main" });
-    for (const label of ["Home", "Encrypt / Decrypt", "Visualizer", "Cryptanalysis Lab", "Learn"]) {
+    for (const label of ["Home", "Encrypt / Decrypt", "Visualizer", "Cipher Lab", "Learn", "Activity"]) {
       expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
     }
   });
@@ -38,15 +40,16 @@ describe("Layout and routing", () => {
   it("marks the current page in the navigation", async () => {
     await renderAt("/lab");
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Cryptanalysis Lab" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Cipher Lab" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 
   it.each([
     ["/encrypt", "Encrypt / Decrypt"],
     ["/visualizer", "Cipher Visualizer"],
-    ["/lab", "Cryptanalysis Lab"],
+    ["/lab", "Cipher Lab"],
     ["/learn", "Learn"],
+    ["/activity", "Activity"],
   ])("routes %s to its page", async (path, heading) => {
     await renderAt(path);
     expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();

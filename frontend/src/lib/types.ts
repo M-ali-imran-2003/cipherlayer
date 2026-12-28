@@ -49,3 +49,32 @@ export interface DownloadResult {
   /** cipher names, in encryption order */
   sequence: string[];
 }
+
+export interface UsageStatistics {
+  enabled: true;
+  total_operations: number;
+  success_rate: number | null;
+  last_24h: number;
+  by_operation: Record<string, number>;
+  avg_duration_ms: Record<string, number>;
+  errors_by_code: Record<string, number>;
+  cipher_usage: Record<string, number>;
+  cipher_usage_note: string;
+}
+export type ActivitySummary = UsageStatistics | { enabled: false };
+
+export interface Operation {
+  time: string;
+  operation: string;
+  cipher_sequence: string[] | null;
+  file_size_bytes: number | null;
+  duration_ms: number | null;
+  success: boolean;
+  error_code: string | null;
+}
+
+// The page only displays operation metadata, never experiment payloads.
+export interface RecentActivity {
+  enabled: boolean;
+  operations: Operation[];
+}

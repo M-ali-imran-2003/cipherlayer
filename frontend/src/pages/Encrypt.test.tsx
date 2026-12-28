@@ -47,9 +47,9 @@ describe("Encrypt page", () => {
     expect(screen.getByRole("button", { name: /^encrypt file$/i })).toBeInTheDocument();
   });
 
-  it("promises not to store files", async () => {
+  it("discloses server processing and temporary upload storage", async () => {
     renderPage();
-    expect(await screen.findByText(/never stored/i)).toBeInTheDocument();
+    expect(await screen.findByText(/larger uploads may use temporary storage/i)).toBeInTheDocument();
   });
 
   it("waits for the server before loading the forms", async () => {

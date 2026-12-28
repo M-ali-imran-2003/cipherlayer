@@ -76,6 +76,13 @@ describe("Playfair", () => {
     expect(container.querySelectorAll("div.inline-grid > span.border-slate-900, div.inline-grid > span.dark\\:border-white").length).toBeGreaterThanOrEqual(2);
   });
 
+  it("keeps the decryption badge and legend consistent with the actual direction", () => {
+    view("playfair", "decrypt", 1);
+    expect(screen.getByRole("status")).toHaveTextContent("Same row: shift left");
+    expect(screen.getByText("Same column: shift up")).toBeInTheDocument();
+    expect(screen.queryByText(/shift right|shift down/i)).not.toBeInTheDocument();
+  });
+
   it("decrypt mode uses the opposite shifts", () => {
     const { unmount } = view("playfair", "decrypt", 0);
     const text = screen.getByRole("status").textContent!;

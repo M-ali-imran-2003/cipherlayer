@@ -1,3 +1,5 @@
+import { LockKeyhole } from "lucide-react";
+import PageTitle from "../components/PageTitle";
 import { useSearchParams } from "react-router-dom";
 import DecryptPanel from "../components/DecryptPanel";
 import EncryptPanel from "../components/EncryptPanel";
@@ -25,10 +27,10 @@ export default function Encrypt() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-2 text-3xl font-bold tracking-tight">Encrypt / Decrypt</h1>
-      <p className="mb-6 text-slate-600 dark:text-slate-300">
-        Your file is sent to the server over HTTPS, processed in memory and returned to you. It is never stored.
-      </p>
+      <PageTitle title="Encrypt / Decrypt" icon={LockKeyhole}>
+        The server processes your file and password. Larger uploads may use temporary storage.
+        Activity logs exclude passwords, filenames and file contents.
+      </PageTitle>
 
       <div role="tablist" aria-label="Mode" className="mb-6 inline-flex rounded-xl bg-slate-200 p-1 dark:bg-slate-800">
         {TABS.map((t) => (
@@ -38,7 +40,15 @@ export default function Encrypt() {
             type="button"
             id={`tab-${t.mode}`}
             aria-selected={mode === t.mode}
-            aria-controls={`panel-${t.mode}`}
+            aria-controls="file-panel"
+            tabIndex={mode === t.mode ? 0 : -1}
+            onKeyDown={e => {
+              if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+              e.preventDefault();
+              const target = e.key === "Home" ? "encrypt" : e.key === "End" ? "decrypt" : mode === "encrypt" ? "decrypt" : "encrypt";
+              select(target);
+              document.getElementById("tab-" + target)?.focus();
+            }}
             onClick={() => select(t.mode)}
             className={`rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${
               mode === t.mode ? "bg-white text-indigo-700 shadow dark:bg-slate-950 dark:text-indigo-300" : "text-slate-600 dark:text-slate-300"
@@ -49,7 +59,7 @@ export default function Encrypt() {
         ))}
       </div>
 
-      <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
+      <div role="tabpanel" id="file-panel" aria-labelledby={`tab-${mode}`}>
         {status === "checking" || status === "waking" ? (
           <p className="text-slate-600 dark:text-slate-300">Connecting to the server…</p>
         ) : status === "error" ? (

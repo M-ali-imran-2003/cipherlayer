@@ -157,3 +157,31 @@ describe("visualizer API (real traces)", () => {
     await expect(api.visualize({ cipher: "playfair", text: "ABC", key: "KEY", mode: "decrypt" })).rejects.toMatchObject({ status: 422 });   // odd length
   });
 });
+
+describe("Activity API", () => {
+  it("returns a typed summary or an explicit disabled state", async () => {
+    const summary = await api.activitySummary();
+    expect(typeof summary.enabled).toBe("boolean");
+    if (!summary.enabled) return;
+    expect(summary.total_operations).toBeGreaterThanOrEqual(0);
+    if (summary.success_rate !== null) {
+      expect(summary.success_rate).toBeGreaterThanOrEqual(0);
+      expect(summary.success_rate).toBeLessThanOrEqual(1);
+    }
+    for (const group of [summary.by_operation, summary.cipher_usage, summary.errors_by_code, summary.avg_duration_ms]) {
+      expect(group).toBeTypeOf("object");
+    }
+  });
+
+  it("returns a bounded recent list without file contents or passwords", async () => {
+    const result = await api.activityRecent();
+    expect(Array.isArray(result.operations)).toBe(true);
+    expect(result.operations.length).toBeLessThanOrEqual(20);
+    if (!result.enabled) expect(result.operations).toHaveLength(0);
+    for (const row of result.operations) {
+      expect(typeof row.success).toBe("boolean");
+      expect(row.time).toBeTypeOf("string");
+      for (const field of ["password","filename","contents","key"]) expect(row).not.toHaveProperty(field);
+    }
+  });
+});

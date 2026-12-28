@@ -21,7 +21,7 @@ export default function ShiftView({ trace, index }: Props) {
   const activeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    activeRef.current?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" });
+    activeRef.current?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "instant" : "smooth" });
   }, [index]);
 
   const cell = "flex h-9 w-9 items-center justify-center rounded-md font-mono text-base";

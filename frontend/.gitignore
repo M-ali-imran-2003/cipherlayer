@@ -3,3 +3,7 @@ dist
 .env
 .env.local
 *.log
+.env.*.local
+.env.production
+.env.development
+.env.test

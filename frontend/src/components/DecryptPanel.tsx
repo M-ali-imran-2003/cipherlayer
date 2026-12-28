@@ -30,7 +30,7 @@ export default function DecryptPanel({ config }: { config: CiphersResponse }) {
   useEffect(() => {
     setInfo(null);
     setFileError(null);
-    if (!file) return;
+    if (!file) { setInspecting(false); return; }
     let cancelled = false;
     setInspecting(true);
     api
@@ -111,11 +111,11 @@ export default function DecryptPanel({ config }: { config: CiphersResponse }) {
         {tooBig && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">This file is too large to be a CipherLayer file ({formatBytes(file!.size)}).</p>}
         {info && (
           <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950" data-testid="inspect">
-            <p className="font-semibold text-emerald-900 dark:text-emerald-200">Valid CipherLayer file</p>
+            <p className="font-semibold text-emerald-900 dark:text-emerald-200">CipherLayer header recognized</p>
             <p className="mt-1 text-emerald-900 dark:text-emerald-200">
               Encrypted with: {describeChain(info.sequence, ciphers).join(" → ")} → AES-256-GCM
             </p>
-            <p className="mt-1 text-emerald-800 dark:text-emerald-300">Decryption reverses these steps automatically.</p>
+            <p className="mt-1 text-emerald-800 dark:text-emerald-300">The password and file integrity are checked during decryption.</p>
           </div>
         )}
       </Card>
