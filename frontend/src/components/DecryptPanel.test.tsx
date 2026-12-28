@@ -24,7 +24,7 @@ describe("DecryptPanel", () => {
     await chooseFile(file);
     expect(spy).toHaveBeenCalledWith(file);
     const box = await screen.findByTestId("inspect");
-    expect(box).toHaveTextContent("Valid CipherLayer file");
+    expect(box).toHaveTextContent("CipherLayer header recognized");
     expect(box).toHaveTextContent("Hill → Playfair → AES-256-GCM");
   });
 

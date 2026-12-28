@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from "react";
+import { UploadCloud } from "lucide-react";
 import { formatBytes } from "../lib/api";
 
 interface Props {
@@ -72,7 +73,7 @@ export default function FileDropzone({ id, label, hint, file, onFile, disabled =
             disabled ? "cursor-not-allowed opacity-60" : "",
           ].join(" ")}
         >
-          <span aria-hidden="true" className="text-3xl">📁</span>
+          <span aria-hidden="true" className="icon-tile mb-2"><UploadCloud size={24}/></span>
           <span className="font-medium">{dragging ? "Drop the file here" : "Drag a file here, or click to browse"}</span>
           {hint && <span className="text-sm text-slate-500 dark:text-slate-400">{hint}</span>}
           <input

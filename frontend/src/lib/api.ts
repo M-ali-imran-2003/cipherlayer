@@ -1,3 +1,4 @@
+import type { ActivitySummary, RecentActivity } from "./types";
 import type { Trace, VisualizeRequest } from "./trace";
 import type { CiphersResponse, DbHealthResponse, DownloadResult, HealthResponse, InspectResponse } from "./types";
 
@@ -167,6 +168,8 @@ export const api = {
   /** Wakes the (free-tier) server. The first call after idle can take about a minute. */
   health: (options: RequestOptions = {}) => requestJson<HealthResponse>("/api/health", { timeoutMs: 75_000, ...options }),
   healthDb: () => requestJson<DbHealthResponse>("/api/health/db"),
+  activitySummary: () => requestJson<ActivitySummary>("/api/activity/summary"),
+  activityRecent: () => requestJson<RecentActivity>("/api/activity/recent?limit=20"),
   ciphers: () => requestJson<CiphersResponse>("/api/ciphers"),
 
   /** Step-by-step trace of one classical cipher on a short text. */
@@ -204,7 +207,7 @@ export const api = {
 
   /**
    * Which ciphers were used? Only the first bytes of the file are sent (the header is all the server needs),
-   * so this is fast and never uploads the whole file.
+   * up to 256 bytes, which may include all of a small file.
    */
   async inspect(file: File): Promise<InspectResponse> {
     const form = new FormData();

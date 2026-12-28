@@ -1,4 +1,5 @@
 import { Route, Routes } from "react-router-dom";
+import Activity from "./pages/Activity";
 import Layout from "./components/Layout";
 import Encrypt from "./pages/Encrypt";
 import Home from "./pages/Home";
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="visualizer" element={<Visualizer />} />
         <Route path="lab" element={<Lab />} />
         <Route path="learn" element={<Learn />} />
+        <Route path="activity" element={<Activity />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

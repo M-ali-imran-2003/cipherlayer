@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    maxWorkers: 2, // Limit parallel jsdom instances on smaller machines.
     setupFiles: "./src/test/setup.ts",
     css: false,
     exclude: [...configDefaults.exclude, "**/*.integration.test.ts"],

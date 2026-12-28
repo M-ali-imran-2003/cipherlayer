@@ -44,7 +44,7 @@ describe("Home page", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/encrypt files/i);
     expect(screen.getByRole("heading", { name: /layer 1/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /layer 2/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /cryptanalysis lab/i })).toHaveAttribute("href", "/lab");
+    expect(screen.getByRole("link", { name: /cipher lab/i })).toHaveAttribute("href", "/lab");
   });
 
   it("loads the ciphers and limits from the backend", async () => {

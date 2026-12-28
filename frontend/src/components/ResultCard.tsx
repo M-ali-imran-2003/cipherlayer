@@ -39,7 +39,7 @@ export default function ResultCard({ heading, result, ciphers, note, resetLabel,
           <a
             href={url}
             download={result.filename}
-            className="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700"
+            className="max-w-full break-all rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700"
           >
             Download {result.filename}
           </a>

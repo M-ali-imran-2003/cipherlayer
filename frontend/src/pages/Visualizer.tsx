@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Blocks } from "lucide-react";
+import PageTitle from "../components/PageTitle";
+import { useMemo, useState, type FormEvent } from "react";
 import Card from "../components/Card";
 import PlayerControls from "../components/visualizer/PlayerControls";
 import TraceView from "../components/visualizer/TraceView";
@@ -73,10 +76,10 @@ function Player({ trace, onDecryptResult }: { trace: Trace; onDecryptResult: () 
   );
 }
 
-function VisualizerTool({ config }: { config: CiphersResponse }) {
+function VisualizerTool({ config, initial }: { config: CiphersResponse; initial: string }) {
   const { ciphers, limits } = config;
   const names = ciphers.map((c) => c.name);
-  const first = names.includes("vigenere") ? "vigenere" : names[0];
+  const first = names.includes(initial) ? initial : names.includes("vigenere") ? "vigenere" : names[0];
 
   const [cipher, setCipher] = useState(first);
   const [mode, setMode] = useState<Mode>("encrypt");
@@ -101,6 +104,7 @@ function VisualizerTool({ config }: { config: CiphersResponse }) {
   }
 
   async function run(req: { cipher: string; text: string; key: string; mode: Mode }) {
+    setTrace(null);
     setLoading(true);
     setError(null);
     try {
@@ -128,80 +132,82 @@ function VisualizerTool({ config }: { config: CiphersResponse }) {
   return (
     <div className="space-y-6">
       <Card>
-        <form onSubmit={onSubmit} className="space-y-4" noValidate>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="viz-cipher" className="mb-1 block text-sm font-medium">Cipher</label>
-              <select
-                id="viz-cipher"
-                value={cipher}
-                onChange={(e) => chooseCipher(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
-              >
-                {ciphers.map((c) => <option key={c.name} value={c.name}>{c.display_name}</option>)}
-              </select>
+        <form onSubmit={onSubmit} noValidate>
+          <fieldset disabled={loading} className="min-w-0 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="viz-cipher" className="mb-1 block text-sm font-medium">Cipher</label>
+                <select
+                  id="viz-cipher"
+                  value={cipher}
+                  onChange={(e) => chooseCipher(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                >
+                  {ciphers.map((c) => <option key={c.name} value={c.name}>{c.display_name}</option>)}
+                </select>
+              </div>
+
+              <fieldset>
+                <legend className="mb-1 text-sm font-medium">Mode</legend>
+                <div className="inline-flex rounded-lg bg-slate-200 p-1 dark:bg-slate-800">
+                  {(["encrypt", "decrypt"] as const).map((m) => (
+                    <label key={m} className={`cursor-pointer rounded-md px-4 py-1.5 text-sm font-semibold focus-within:ring-2 focus-within:ring-indigo-500 ${mode === m ? "bg-white text-indigo-700 shadow dark:bg-slate-950 dark:text-indigo-300" : "text-slate-600 dark:text-slate-300"}`}>
+                      <input type="radio" name="viz-mode" value={m} checked={mode === m} onChange={() => { setMode(m); setTrace(null); setError(null); }} className="sr-only" />
+                      {m === "encrypt" ? "Encrypt" : "Decrypt"}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </div>
 
-            <fieldset>
-              <legend className="mb-1 text-sm font-medium">Mode</legend>
-              <div className="inline-flex rounded-lg bg-slate-200 p-1 dark:bg-slate-800">
-                {(["encrypt", "decrypt"] as const).map((m) => (
-                  <label key={m} className={`cursor-pointer rounded-md px-4 py-1.5 text-sm font-semibold focus-within:ring-2 focus-within:ring-indigo-500 ${mode === m ? "bg-white text-indigo-700 shadow dark:bg-slate-950 dark:text-indigo-300" : "text-slate-600 dark:text-slate-300"}`}>
-                    <input type="radio" name="viz-mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
-                    {m === "encrypt" ? "Encrypt" : "Decrypt"}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          </div>
+            {info && <p className="text-sm text-slate-600 dark:text-slate-300">{info.description}</p>}
 
-          {info && <p className="text-sm text-slate-600 dark:text-slate-300">{info.description}</p>}
+            <div>
+              <label htmlFor="viz-text" className="mb-1 block text-sm font-medium">{mode === "encrypt" ? "Text to encrypt" : "Text to decrypt"}</label>
+              <textarea
+                id="viz-text"
+                value={text}
+                onChange={e => { setText(e.target.value); setTrace(null); setError(null); }}
+                rows={2}
+                aria-describedby="viz-text-help"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono dark:border-slate-700 dark:bg-slate-900"
+              />
+              <p id="viz-text-help" className={`mt-1 text-sm ${tooLong ? "text-red-700 dark:text-red-300" : "text-slate-500 dark:text-slate-400"}`}>
+                {letters.length} letter{letters.length === 1 ? "" : "s"} (max {limits.max_trace_chars}). Only A–Z are used; spaces and punctuation are ignored.
+              </p>
+            </div>
 
-          <div>
-            <label htmlFor="viz-text" className="mb-1 block text-sm font-medium">{mode === "encrypt" ? "Text to encrypt" : "Text to decrypt"}</label>
-            <textarea
-              id="viz-text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={2}
-              aria-describedby="viz-text-help"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono dark:border-slate-700 dark:bg-slate-900"
-            />
-            <p id="viz-text-help" className={`mt-1 text-sm ${tooLong ? "text-red-700 dark:text-red-300" : "text-slate-500 dark:text-slate-400"}`}>
-              {letters.length} letter{letters.length === 1 ? "" : "s"} (max {limits.max_trace_chars}). Only A–Z are used; spaces and punctuation are ignored.
-            </p>
-          </div>
+            <div>
+              <label htmlFor="viz-key" className="mb-1 block text-sm font-medium">Key</label>
+              <input
+                id="viz-key"
+                value={key}
+                onChange={e => { setKey(e.target.value); setTrace(null); setError(null); }}
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby="viz-key-help"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono dark:border-slate-700 dark:bg-slate-900"
+              />
+              <p id="viz-key-help" className="mt-1 text-sm text-slate-500 dark:text-slate-400">{info?.key_help}</p>
+            </div>
 
-          <div>
-            <label htmlFor="viz-key" className="mb-1 block text-sm font-medium">Key</label>
-            <input
-              id="viz-key"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby="viz-key-help"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono dark:border-slate-700 dark:bg-slate-900"
-            />
-            <p id="viz-key-help" className="mt-1 text-sm text-slate-500 dark:text-slate-400">{info?.key_help}</p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={!canRun}
-              className="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loading ? "Working…" : "Visualize"}
-            </button>
-            <button
-              type="button"
-              onClick={() => chooseCipher(cipher)}
-              className="rounded-lg border border-slate-300 px-5 py-2.5 font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-            >
-              Use example
-            </button>
-          </div>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="submit"
+                disabled={!canRun}
+                className="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading ? "Working…" : "Visualize"}
+              </button>
+              <button
+                type="button"
+                onClick={() => chooseCipher(cipher)}
+                className="rounded-lg border border-slate-300 px-5 py-2.5 font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                Use example
+              </button>
+            </div>
+          </fieldset>
         </form>
       </Card>
 
@@ -219,21 +225,13 @@ function VisualizerTool({ config }: { config: CiphersResponse }) {
 export default function Visualizer() {
   const { status, retry } = useServerStatus();
   const { data, error, loading, reload } = useAsync(() => api.ciphers(), [], status === "ready");
-  // keep the page title meaningful for screen-reader users when the tool is shown
-  useEffect(() => {
-    document.title = "Cipher Visualizer · CipherLayer";
-    return () => {
-      document.title = "CipherLayer";
-    };
-  }, []);
-
+  const [params] = useSearchParams();
+  const initial = params.get("cipher") ?? "vigenere";
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="mb-2 text-3xl font-bold tracking-tight">Cipher Visualizer</h1>
-      <p className="mb-6 text-slate-600 dark:text-slate-300">
-        Pick a classical cipher, enter some text and a key, and step through the algorithm one move at a time.
-      </p>
-
+      <PageTitle icon={Blocks} title="Cipher Visualizer">
+        Pick a classical cipher, enter practice text and a key, and step through each operation.
+      </PageTitle>
       {status === "checking" || status === "waking" ? (
         <p className="text-slate-600 dark:text-slate-300">Connecting to the server…</p>
       ) : status === "error" ? (
@@ -249,7 +247,7 @@ export default function Visualizer() {
           <button type="button" className="font-semibold underline" onClick={reload}>Retry</button>
         </p>
       ) : data ? (
-        <VisualizerTool config={data} />
+        <VisualizerTool key={initial} initial={initial} config={data} />
       ) : null}
     </div>
   );

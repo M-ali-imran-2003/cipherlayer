@@ -1,129 +1,87 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import Card from "../components/Card";
-import { useAsync } from "../hooks/useAsync";
-import { useServerStatus } from "../hooks/useServerStatus";
-import { api, errorMessage, formatBytes } from "../lib/api";
+import { Activity, ArrowRight, ArrowUpRight, BookOpen, FileKey2, FileText, FlaskConical, Layers3, LockKeyhole, Play, ShieldCheck, UnlockKeyhole } from "lucide-react";
+import LayerDiagram from "../components/LayerDiagram";
+import BackendCheck from "../components/BackendCheck";
 
-const FEATURES = [
-  { to: "/encrypt", title: "Encrypt / Decrypt", text: "Protect any file with a password using a chain of classical ciphers plus AES-256-GCM." },
-  { to: "/visualizer", title: "Cipher Visualizer", text: "Watch every step of Caesar, Vigenère, Autokey, Playfair, Hill and Transposition." },
-  { to: "/lab", title: "Cryptanalysis Lab", text: "Break classical ciphers with frequency analysis, brute force and known-plaintext attacks." },
-  { to: "/learn", title: "Learn", text: "Why classical ciphers fall and why modern encryption is needed." },
+const tools = [
+  { path: "/visualizer", name: "Visualizer", Icon: Play, text: "Follow a message through each cipher, one step at a time.", tone: "bg-indigo-100 text-indigo-700" },
+  { path: "/lab", name: "Cipher Lab", Icon: FlaskConical, text: "Predict what comes back after a round trip with a known key.", tone: "bg-teal-100 text-teal-800" },
+  { path: "/learn", name: "Learn", Icon: BookOpen, text: "Study six ciphers and check your understanding with a quiz.", tone: "bg-amber-100 text-amber-800" },
+  { path: "/activity", name: "Activity", Icon: Activity, text: "Review recent operations, processing times and success rates.", tone: "bg-blue-100 text-blue-800" },
 ];
 
-function BackendCheck() {
-  const { status, retry } = useServerStatus();
-  const { data, error, loading, reload } = useAsync(() => api.ciphers(), [], status === "ready");
-
+function Pipeline() {
+  const [reverse, setReverse] = useState(false);
+  const stages = [
+    { Icon: FileText, title: "Original file", detail: reverse ? "Decode the Base64 symbols to restore the exact bytes." : "Encode the bytes as Base64 symbols." },
+    { Icon: Layers3, title: "Layer 1 · Classical ciphers", detail: reverse ? "Undo each step in reverse order and remove padding." : "Apply your chosen sequence of classical ciphers." },
+    { Icon: ShieldCheck, title: "Layer 2 · AES-256-GCM", detail: reverse ? "Verify the tag and decrypt the protected contents." : "Encrypt the result and authenticate the file header." },
+    { Icon: FileKey2, title: "Encrypted file", detail: reverse ? "Read the .clyr header and derive keys from your password." : "Download the .clyr file. Keep your password safe." },
+  ];
+  if (reverse) stages.reverse();
   return (
-    <Card title="Backend connection">
-      {status === "checking" || status === "waking" ? (
-        <p className="text-slate-600 dark:text-slate-300">Connecting to the server…</p>
-      ) : status === "error" ? (
-        <p className="text-red-700 dark:text-red-300">
-          The server is not reachable.{" "}
-          <button type="button" className="font-semibold underline" onClick={retry}>
-            Try again
-          </button>
-        </p>
-      ) : loading ? (
-        <p className="text-slate-600 dark:text-slate-300">Loading ciphers…</p>
-      ) : error ? (
-        <p role="alert" className="text-red-700 dark:text-red-300">
-          {errorMessage(error)}{" "}
-          <button type="button" className="font-semibold underline" onClick={reload}>
-            Retry
-          </button>
-        </p>
-      ) : data ? (
-        <div className="space-y-4">
-          <p className="font-medium text-emerald-700 dark:text-emerald-400">✓ Connected: {data.ciphers.length} ciphers available</p>
-          <ul className="flex flex-wrap gap-2" aria-label="Available ciphers">
-            {data.ciphers.map((c) => (
-              <li
-                key={c.name}
-                title={c.description}
-                className="rounded-full border border-slate-300 px-3 py-1 text-sm dark:border-slate-700"
-              >
-                {c.display_name}
-                {c.file_mode && <span className="ml-1 text-xs text-indigo-600 dark:text-indigo-300">· files</span>}
-              </li>
-            ))}
-          </ul>
-          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            <div>
-              <dt className="text-slate-500 dark:text-slate-400">Max file size</dt>
-              <dd className="font-semibold">{formatBytes(data.limits.max_file_bytes)}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500 dark:text-slate-400">Min password</dt>
-              <dd className="font-semibold">{data.limits.min_password_chars} characters</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500 dark:text-slate-400">Max ciphers chained</dt>
-              <dd className="font-semibold">{data.limits.max_sequence}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500 dark:text-slate-400">Visualizer length</dt>
-              <dd className="font-semibold">{data.limits.max_trace_chars} letters</dd>
-            </div>
-          </dl>
+    <section aria-labelledby="how">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="how" className="heading">How it works</h2>
+        <div className="segmented" role="group" aria-label="File processing direction">
+          <button type="button" aria-pressed={!reverse} onClick={() => setReverse(false)}>Encryption</button>
+          <button type="button" aria-pressed={reverse} onClick={() => setReverse(true)}>Decryption</button>
         </div>
-      ) : null}
-    </Card>
+      </div>
+      <ol className="panel grid gap-6 p-5 sm:p-7 lg:grid-cols-4 lg:gap-9" aria-live="polite" aria-label="File processing stages">
+        {stages.map(({ Icon, title, detail }, i) => (
+          <li key={title} className="relative flex items-start gap-4 lg:block">
+            <span className="icon-tile relative z-10 size-10 lg:mb-3"><Icon size={20}/></span>
+            {i !== 3 && <>
+              <span className="absolute top-9 -bottom-7 left-5 border-l border-dashed border-indigo-300 lg:hidden"/>
+              <span className="absolute top-5 -right-6 left-14 hidden border-t border-dashed border-indigo-300 lg:block">
+                <ArrowRight className="absolute -top-[9px] right-0 bg-white text-indigo-400 dark:bg-slate-900" size={17}/>
+              </span>
+            </>}
+            <div><h3 className="subheading">{title}</h3><p className="muted mt-1 text-sm leading-relaxed">{detail}</p></div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
 export default function Home() {
   return (
     <div className="space-y-10">
-      <section className="py-6 text-center">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-          Encrypt files. <span className="text-indigo-600 dark:text-indigo-400">Understand how.</span>
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-600 dark:text-slate-300">
-          CipherLayer combines classical ciphers with modern AES-256-GCM, and lets you watch, and then break, the classical ones.
-        </p>
-        <div className="mt-6 flex justify-center gap-3">
-          <Link to="/encrypt" className="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700">
-            Encrypt a file
-          </Link>
-          <Link to="/lab" className="rounded-lg border border-slate-300 px-5 py-2.5 font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
-            Open the Lab
-          </Link>
+      <section className="grid items-center gap-2 overflow-hidden rounded-3xl border border-indigo-100 bg-linear-to-br from-white via-[#f3f4ff] to-[#e2e8ff] p-6 sm:p-9 md:grid-cols-[1.04fr_1fr] lg:p-12 dark:border-indigo-900/60 dark:from-slate-900 dark:via-[#141a38] dark:to-[#222b59]">
+        <div>
+          <p className="micro accent mb-4 flex items-center gap-2"><Layers3 size={17}/>Two-layer file encryption</p>
+          <h1 className="text-[clamp(2.15rem,4.3vw,3.65rem)] leading-[1.08] font-extrabold tracking-[-.055em]">
+            Encrypt files.<br/><span className="text-indigo-600 dark:text-indigo-300">See how it works.</span>
+          </h1>
+          <p className="muted my-5 max-w-[430px] leading-relaxed">Choose a chain of classical ciphers and protect your file with AES-256-GCM. Explore each step with interactive examples.</p>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/encrypt" className="primary grow sm:grow-0 sm:px-5 sm:py-3"><LockKeyhole size={17}/>Encrypt a file</Link>
+            <Link to="/encrypt?mode=decrypt" className="secondary grow sm:grow-0 sm:px-5 sm:py-3"><UnlockKeyhole size={17}/>Decrypt a file</Link>
+          </div>
+        </div>
+        <div className="mt-4 md:mt-0"><LayerDiagram/></div>
+      </section>
+
+      <section aria-labelledby="tools">
+        <h2 className="heading mb-4" id="tools">Explore the tools</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {tools.map(({ name, Icon, path, text, tone }) => (
+            <Link to={path} key={path} className="panel group p-5 transition-colors hover:border-indigo-400 dark:hover:border-indigo-400">
+              <div className="mb-3 flex items-center justify-between">
+                <span className={"inline-flex size-10 items-center justify-center rounded-xl " + tone}><Icon size={20}/></span>
+                <ArrowUpRight size={18} className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-indigo-500"/>
+              </div>
+              <h3 className="text-lg font-extrabold tracking-tight">{name}</h3>
+              <p className="muted mt-1 text-sm leading-relaxed">{text}</p>
+            </Link>
+          ))}
         </div>
       </section>
-
-      <section aria-labelledby="how" className="grid gap-4 md:grid-cols-2">
-        <h2 id="how" className="sr-only">How it works</h2>
-        <Card title="Layer 1: classical ciphers">
-          <p className="text-slate-600 dark:text-slate-300">
-            Your file becomes Base64 text and passes through a sequence you choose: Vigenère, Playfair, Hill, Autokey, Transposition. Great for learning, but
-            not secure on its own.
-          </p>
-        </Card>
-        <Card title="Layer 2: AES-256-GCM">
-          <p className="text-slate-600 dark:text-slate-300">
-            The result is encrypted with modern AES-GCM. This layer provides the real confidentiality and detects any tampering. One password unlocks everything.
-          </p>
-        </Card>
-      </section>
-
-      <section aria-labelledby="features" className="grid gap-4 sm:grid-cols-2">
-        <h2 id="features" className="sr-only">Features</h2>
-        {FEATURES.map((f) => (
-          <Link
-            key={f.to}
-            to={f.to}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-400 hover:shadow dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500"
-          >
-            <h3 className="text-lg font-semibold">{f.title}</h3>
-            <p className="mt-1 text-slate-600 dark:text-slate-300">{f.text}</p>
-          </Link>
-        ))}
-      </section>
-
-      <BackendCheck />
+      <Pipeline/>
+      <BackendCheck/>
     </div>
   );
 }
