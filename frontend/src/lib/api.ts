@@ -1,4 +1,8 @@
 import type { ActivitySummary, RecentActivity } from "./types";
+import type {
+  CaesarResult, FrequencyResult, GenerateRequest, GenerateResponse, HillRequest, HillResult, Sample,
+  TranspositionResult, VigenereResult,
+} from "./lab-types";
 import type { Trace, VisualizeRequest } from "./trace";
 import type { CiphersResponse, DbHealthResponse, DownloadResult, HealthResponse, InspectResponse } from "./types";
 
@@ -174,6 +178,20 @@ export const api = {
 
   /** Step-by-step trace of one classical cipher on a short text. */
   visualize: (payload: VisualizeRequest) => postJson<Trace>("/api/visualize", payload),
+
+  /** Cryptanalysis Lab (attacks on the classical ciphers). */
+  lab: {
+    samples: () => requestJson<{ samples: Sample[] }>("/api/analysis/samples"),
+    generate: (payload: GenerateRequest) => postJson<GenerateResponse>("/api/analysis/generate", payload),
+    frequency: (text: string) => postJson<FrequencyResult>("/api/analysis/frequency", { text }),
+    caesar: (ciphertext: string) => postJson<CaesarResult>("/api/analysis/caesar", { ciphertext }),
+    vigenere: (ciphertext: string, options: { key_length?: number; max_key_length?: number } = {}) =>
+      postJson<VigenereResult>("/api/analysis/vigenere", { ciphertext, ...options }),
+    hill: (payload: HillRequest) => postJson<HillResult>("/api/analysis/hill", payload),
+    /** Searches every column order: can take several seconds. */
+    transposition: (ciphertext: string, max_key_length = 8) =>
+      postJson<TranspositionResult>("/api/analysis/transposition", { ciphertext, max_key_length }, { timeoutMs: 90_000 }),
+  },
 
   /** Encrypt a file. Resolves with the .clyr file. */
   async encrypt(file: File, password: string, sequence: string[], options: UploadOptions = {}): Promise<DownloadResult> {
