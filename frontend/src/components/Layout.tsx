@@ -10,6 +10,7 @@ const NAV = [
   { to: "/encrypt", label: "Encrypt / Decrypt" },
   { to: "/visualizer", label: "Visualizer" },
   { to: "/lab", label: "Cipher Lab" },
+  { to: "/cryptanalysis", label: "Cryptanalysis" },
   { to: "/learn", label: "Learn" },
   { to: "/activity", label: "Activity" },
 ];

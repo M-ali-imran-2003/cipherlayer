@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api import activity as activity_routes
-from app.api import ciphers, files, health
+from app.api import analysis, ciphers, files, health
 from app.config import Settings, get_settings
 from app.core.errors import CipherLayerError
 from app.core.pipeline import MAX_CONTAINER_BYTES
@@ -93,7 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log.error("Unhandled %s on %s %s", type(exc).__name__, request.method, request.url.path)
         return _error(500, "Internal server error.", "internal_error")
 
-    for router in (health.router, activity_routes.router, ciphers.router, files.router):
+    for router in (health.router, activity_routes.router, ciphers.router, files.router, analysis.router):
         app.include_router(router)
     return app
 
